@@ -1,0 +1,57 @@
+
+flowchart LR
+
+    SYN["Synapse Ingest Topic<br/>(Finder ID)"]
+    ING["B2C Ingest Engine"]
+    VAL{"Validate<br/>Required Fields"}
+    LOOK["Look Up Bracket Codes"]
+    CACHE[("Redis Cache<br/>TTL: 24 Hours")]
+    META["dApply Metadata Service"]
+    RETRY1["Retry with Backoff"]
+    BUILD["Build Finder-to-Bracket<br/>Code Association"]
+    PUB["Publish Association"]
+    RETRY2["Kafka Publish Retry"]
+    OUT["Synapse Update Topic<br/>(Finder ID + Bracket Codes)"]
+    COMMIT["Commit Input Offset"]
+    ERR["Error / DLT Topic"]
+    BAU["Business Outcome<br/>No Terms Response"]
+    DB[("Optional B2C DB")]
+
+    SYN --> ING --> VAL
+
+    VAL -->|Invalid| ERR
+    VAL -->|Valid| LOOK
+
+    LOOK <--> CACHE
+    LOOK -->|Cache Miss / Expired| META
+    META -->|Success| CACHE
+    META -->|Temporary Failure| RETRY1
+    RETRY1 -->|Retry Success| CACHE
+    RETRY1 -->|Retries Exhausted| ERR
+
+    LOOK -->|Bracket Codes Found| BUILD
+    LOOK -->|No Bracket Code| BAU
+
+    BUILD --> PUB
+    PUB -->|Success| OUT
+    OUT --> COMMIT
+    PUB -->|Failure| RETRY2
+    RETRY2 -->|Success| OUT
+    RETRY2 -->|Retries Exhausted| ERR
+
+    BUILD -.-> DB
+
+    style SYN fill:#fff2cc,stroke:#b38f00,color:#222
+    style META fill:#fff2cc,stroke:#b38f00,color:#222
+    style OUT fill:#fff2cc,stroke:#b38f00,color:#222
+    style ING fill:#dceeff,stroke:#3973ac,color:#222
+    style VAL fill:#dceeff,stroke:#3973ac,color:#222
+    style LOOK fill:#dceeff,stroke:#3973ac,color:#222
+    style BUILD fill:#dceeff,stroke:#3973ac,color:#222
+    style PUB fill:#dceeff,stroke:#3973ac,color:#222
+    style CACHE fill:#e2f0d9,stroke:#548235,color:#222
+    style DB fill:#e2f0d9,stroke:#548235,color:#222
+    style ERR fill:#fce4d6,stroke:#c65911,color:#222
+    style BAU fill:#fce4d6,stroke:#c65911,color:#222
+    style RETRY1 fill:#fce4d6,stroke:#c65911,color:#222
+    style RETRY2 fill:#fce4d6,stroke:#c65911,color:#222
